@@ -603,6 +603,34 @@ func BenchmarkStatFiltered(b *testing.B) {
 	})
 }
 
+func TestValueWriteInvalidFilename(t *testing.T) {
+	tests := []struct {
+		name     string
+		filename string
+	}{
+		{name: "empty", filename: ""},
+		{name: "current directory", filename: "."},
+		{name: "parent directory", filename: ".."},
+		{name: "root directory", filename: "/"},
+		{name: "absolute path", filename: "/memory.max"},
+		{name: "relative path", filename: "foo/memory.max"},
+		{name: "parent traversal", filename: "../memory.max"},
+		{name: "embedded traversal", filename: "foo/../memory.max"},
+		{name: "trailing slash", filename: "memory.max/"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			v := Value{
+				filename: test.filename,
+				value:    uint64(42),
+			}
+			err := v.write(t.TempDir(), defaultFilePerm)
+			require.ErrorContains(t, err, "invalid cgroup filename")
+		})
+	}
+}
+
 func toPtr[T any](v T) *T {
 	return &v
 }

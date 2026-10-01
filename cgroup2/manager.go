@@ -153,6 +153,9 @@ type Value struct {
 
 // write the value to the full, absolute path, of a unified hierarchy
 func (c *Value) write(path string, perm os.FileMode) error {
+	if base := filepath.Base(c.filename); base != c.filename || base == "." || base == ".." || base == string(filepath.Separator) {
+		return fmt.Errorf("invalid cgroup filename: %q", c.filename)
+	}
 	var data []byte
 	switch t := c.value.(type) {
 	case uint64:
