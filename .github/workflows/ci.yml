@@ -88,7 +88,9 @@ jobs:
         go-version: [1.22.x, 1.23.x]
 
     env:
-      BOX: almalinux/8
+      LIMA_TEMPLATE: almalinux-8
+      # The host's working directory does not exist in the VM
+      LIMA_WORKDIR: /
       GO_VERSION: ${{ matrix.go-version }}
 
     steps:
@@ -115,40 +117,44 @@ jobs:
           go_version=$(go version | grep -oP 'go\d+\.\d+\.\d+' | sed -E 's/go([0-9]+)\.([0-9]+)\.([0-9]+)/\1\.\2\.\3/')
           echo "GO_VERSION=$go_version" >> $GITHUB_ENV
 
+      - uses: lima-vm/lima-actions/setup@v1
+        id: lima-actions-setup
+
       - uses: actions/cache@v6
         with:
-          path: /root/.vagrant.d
-          key: vagrant-${{ env.BOX }}
-
-      - name: Set up vagrant
-        run: |
-          curl -fsSL https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
-          echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
-          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
-          sudo apt-get update
-          sudo apt-get install -y libvirt-daemon libvirt-daemon-system vagrant ovmf
-
-          # https://github.com/vagrant-libvirt/vagrant-libvirt/issues/1725#issuecomment-1454058646
-          sudo cp /usr/share/OVMF/OVMF_VARS_4M.fd /var/lib/libvirt/qemu/nvram/
-          sudo systemctl enable --now libvirtd
-          sudo apt-get build-dep -y ruby-libvirt
-          sudo apt-get install -y --no-install-recommends libxslt-dev libxml2-dev libvirt-dev ruby-bundler ruby-dev zlib1g-dev
-
-          if ! vagrant plugin list | grep -q vagrant-libvirt; then
-            sudo env VAGRANT_DISABLE_STRICT_DEPENDENCY_ENFORCEMENT=1 vagrant plugin install vagrant-libvirt
-          fi
+          path: ~/.cache/lima
+          key: lima-${{ steps.lima-actions-setup.outputs.version }}-${{ env.LIMA_TEMPLATE }}
 
       - name: Boot VM
+        # --plain keeps the guest pristine (no guest agent, no mounts, no port forwards)
+        run: |
+          limactl start --plain --name=default --cpus=2 --memory=4 --disk=60 "template:$LIMA_TEMPLATE" || {
+            # limactl can fail to download the VM image due to flakiness on the
+            # upstream mirrors, wait a bit and retry
+            limactl delete -f default || true
+            sleep 60
+            limactl start --plain --name=default --cpus=2 --memory=4 --disk=60 "template:$LIMA_TEMPLATE"
+          }
+
+      - name: Copy the source code to the VM
         working-directory: src/github.com/containerd/cgroups
-        run: sudo BOX=$BOX GO_VERSION=$GO_VERSION vagrant up --provision-with=install-packages,setup-etc-environment,install-golang,setup-gopath
+        run: limactl cp -r . default:cgroups
+
+      - name: Provision the VM
+        run: |
+          lima sudo dnf -y install curl gcc git make
+          lima bash -c "curl -fsSL https://dl.google.com/go/go${GO_VERSION}.linux-amd64.tar.gz | sudo tar Cxz /usr/local"
+          lima /usr/local/go/bin/go version
+          # Make sure that the VM is running cgroup v1 (tmpfs), not v2 (cgroup2fs)
+          [ "$(lima stat -fc %T /sys/fs/cgroup)" = "tmpfs" ]
 
       - name: Run cgroup tests
-        working-directory: src/github.com/containerd/cgroups
-        run: sudo BOX=$BOX GO_VERSION=$GO_VERSION vagrant up --provision-with=test
+        run: |
+          lima bash -euxc 'cd ~/cgroups; export PATH=/usr/local/go/bin:$PATH CGO_ENABLED=1; go test -exec sudo -v -race -coverprofile=coverage.txt -covermode=atomic ./...'
 
       - name: Build cgctl
-        working-directory: src/github.com/containerd/cgroups
-        run: sudo BOX=$BOX GO_VERSION=$GO_VERSION vagrant up --provision-with=build-cgctl
+        run: |
+          lima bash -euxc 'cd ~/cgroups; export PATH=/usr/local/go/bin:$PATH; make all'
 
   cgroupV2:
     name: Cgroup V2 tests
