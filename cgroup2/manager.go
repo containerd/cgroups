@@ -684,8 +684,8 @@ func readMemoryStats(cgroupPath string) (*stats.MemoryStat, error) {
 		SlabUnreclaimable:      memoryStat["slab_unreclaimable"],
 		Pgfault:                memoryStat["pgfault"],
 		Pgmajfault:             memoryStat["pgmajfault"],
-		WorkingsetRefault:      memoryStat["workingset_refault"],
-		WorkingsetActivate:     memoryStat["workingset_activate"],
+		WorkingsetRefault:      memoryStat["workingset_refault"], //nolint:staticcheck // SA1019: still required for older kernel compatibility
+		WorkingsetActivate:     memoryStat["workingset_activate"], //nolint:staticcheck // SA1019: still required for older kernel compatibility
 		WorkingsetNodereclaim:  memoryStat["workingset_nodereclaim"],
 		Pgrefill:               memoryStat["pgrefill"],
 		WorkingsetRefaultAnon:  memoryStat["workingset_refault_anon"],
