@@ -336,6 +336,7 @@ func (m *memoryController) parseStats(r io.Reader, stat *v1.MemoryStat) error {
 	stat.Cache = raw["cache"]
 	stat.RSS = raw["rss"]
 	stat.RSSHuge = raw["rss_huge"]
+	stat.ShMem = raw["shmem"]
 	stat.MappedFile = raw["mapped_file"]
 	stat.Dirty = raw["dirty"]
 	stat.Writeback = raw["writeback"]

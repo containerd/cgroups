@@ -30,35 +30,36 @@ import (
 const memoryData = `cache 1
 rss 2
 rss_huge 3
-mapped_file 4
-dirty 5
-writeback 6
-pgpgin 7
-pgpgout 8
-pgfault 9
-pgmajfault 10
-inactive_anon 11
-active_anon 12
-inactive_file 13
-active_file 14
-unevictable 15
-hierarchical_memory_limit 16
-hierarchical_memsw_limit 17
-total_cache 18
-total_rss 19
-total_rss_huge 20
-total_mapped_file 21
-total_dirty 22
-total_writeback 23
-total_pgpgin 24
-total_pgpgout 25
-total_pgfault 26
-total_pgmajfault 27
-total_inactive_anon 28
-total_active_anon 29
-total_inactive_file 30
-total_active_file 31
-total_unevictable 32
+shmem 4
+mapped_file 5
+dirty 6
+writeback 7
+pgpgin 8
+pgpgout 9
+pgfault 10
+pgmajfault 11
+inactive_anon 12
+active_anon 13
+inactive_file 14
+active_file 15
+unevictable 16
+hierarchical_memory_limit 17
+hierarchical_memsw_limit 18
+total_cache 19
+total_rss 20
+total_rss_huge 21
+total_mapped_file 22
+total_dirty 23
+total_writeback 24
+total_pgpgin 25
+total_pgpgout 26
+total_pgfault 27
+total_pgmajfault 28
+total_inactive_anon 29
+total_active_anon 30
+total_inactive_file 31
+total_active_file 32
+total_unevictable 33
 `
 
 const memoryOomControlData = `oom_kill_disable 1
@@ -79,6 +80,7 @@ func TestParseMemoryStats(t *testing.T) {
 		m.Cache,
 		m.RSS,
 		m.RSSHuge,
+		m.ShMem,
 		m.MappedFile,
 		m.Dirty,
 		m.Writeback,
