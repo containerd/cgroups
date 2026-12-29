@@ -927,22 +927,51 @@ func getSystemdFullPath(slice, group string) string {
 	return filepath.Join(defaultCgroup2Path, dashesToPath(slice), dashesToPath(group))
 }
 
-// dashesToPath converts a slice name with dashes to it's corresponding systemd filesystem path.
-func dashesToPath(in string) string {
-	path := ""
-	if strings.HasSuffix(in, ".slice") && strings.Contains(in, "-") {
-		parts := strings.Split(in, "-")
-		for i := range parts {
-			s := strings.Join(parts[0:i+1], "-")
-			if !strings.HasSuffix(s, ".slice") {
-				s += ".slice"
-			}
-			path = filepath.Join(path, s)
-		}
-	} else {
-		path = filepath.Join(path, in)
+// ExpandSlice expands a systemd slice name to its cgroup path, relative to the
+// cgroup v2 mount point. For example, "user-1000.slice" expands to
+// "/user.slice/user-1000.slice", and the root slice "-.slice" expands to "/".
+//
+// systemd encodes the slice hierarchy with dashes: each dash-separated
+// component is a subslice of the preceding components, so the last dash in a
+// slice name separates the slice from its parent. This matches systemd's
+// slice_build_parent_slice and the expansion used by runc.
+func ExpandSlice(slice string) (string, error) {
+	const suffix = ".slice"
+	if len(slice) < len(suffix) || !strings.HasSuffix(slice, suffix) {
+		return "", fmt.Errorf("invalid slice name: %s", slice)
 	}
-	return path
+	if strings.Contains(slice, "/") {
+		return "", fmt.Errorf("invalid slice name: %s", slice)
+	}
+	var (
+		path   string
+		prefix string
+	)
+	name := strings.TrimSuffix(slice, suffix)
+	if name == "-" {
+		return "/", nil
+	}
+	for _, component := range strings.Split(name, "-") {
+		if component == "" {
+			return "", fmt.Errorf("invalid slice name: %s", slice)
+		}
+		path += "/" + prefix + component + suffix
+		prefix += component + "-"
+	}
+	return path, nil
+}
+
+// dashesToPath converts a slice name with dashes to its corresponding systemd
+// filesystem path. Non-slice and invalid slice names are returned unchanged.
+func dashesToPath(in string) string {
+	if !strings.HasSuffix(in, ".slice") {
+		return in
+	}
+	path, err := ExpandSlice(in)
+	if err != nil {
+		return in
+	}
+	return strings.TrimPrefix(path, "/")
 }
 
 func NewSystemd(slice, group string, pid int, resources *Resources) (*Manager, error) {
