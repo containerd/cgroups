@@ -456,6 +456,13 @@ file: {
       type_name: ".io.containerd.cgroups.v1.MemoryEntry"
       json_name: "kernelTcp"
     }
+    field: {
+      name: "sh_mem"
+      number: 37
+      label: LABEL_OPTIONAL
+      type: TYPE_UINT64
+      json_name: "shMem"
+    }
   }
   message_type: {
     name: "MemoryEntry"

@@ -85,6 +85,7 @@ message MemoryStat {
 	MemoryEntry swap = 34;
 	MemoryEntry kernel = 35;
 	MemoryEntry kernel_tcp = 36;
+	uint64 sh_mem = 37;
 
 }
 

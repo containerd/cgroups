@@ -59,6 +59,7 @@ total_active_anon 29
 total_inactive_file 30
 total_active_file 31
 total_unevictable 32
+shmem 33
 `
 
 const memoryOomControlData = `oom_kill_disable 1
@@ -108,6 +109,7 @@ func TestParseMemoryStats(t *testing.T) {
 		m.TotalInactiveFile,
 		m.TotalActiveFile,
 		m.TotalUnevictable,
+		m.ShMem,
 	}
 	for i, v := range index {
 		if v != uint64(i)+1 {
