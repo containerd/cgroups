@@ -230,11 +230,56 @@ func TestSystemdFullPath(t *testing.T) {
 			inputGroup:  "my.service",
 			expectedOut: "/sys/fs/cgroup/test.slice/test-waldo.slice/my.service",
 		},
+		{
+			inputSlice:  "-.slice",
+			inputGroup:  "myGroup.scope",
+			expectedOut: "/sys/fs/cgroup/myGroup.scope",
+		},
+		{
+			inputSlice:  "foo.slice-bar.slice",
+			inputGroup:  "myGroup.scope",
+			expectedOut: "/sys/fs/cgroup/foo.slice.slice/foo.slice-bar.slice/myGroup.scope",
+		},
 	}
 
 	for _, test := range tests {
 		actual := getSystemdFullPath(test.inputSlice, test.inputGroup)
 		assert.Equal(t, test.expectedOut, actual)
+	}
+}
+
+func TestExpandSlice(t *testing.T) {
+	tests := []struct {
+		input    string
+		expected string
+	}{
+		{input: "system.slice", expected: "/system.slice"},
+		{input: "user-1000.slice", expected: "/user.slice/user-1000.slice"},
+		{input: "foo-bar-baz.slice", expected: "/foo.slice/foo-bar.slice/foo-bar-baz.slice"},
+		// The root slice is the cgroup root, not a nested "-.slice" directory.
+		{input: "-.slice", expected: "/"},
+		// The last dash separates the slice from its parent.
+		{input: "foo.slice-bar.slice", expected: "/foo.slice.slice/foo.slice-bar.slice"},
+	}
+
+	for _, test := range tests {
+		actual, err := ExpandSlice(test.input)
+		assert.NoError(t, err)
+		assert.Equal(t, test.expected, actual)
+	}
+}
+
+func TestExpandSliceInvalid(t *testing.T) {
+	for _, input := range []string{
+		"",
+		".slice",
+		"-test.slice",
+		"test--a.slice",
+		"foo/bar.slice",
+		"docker-1234.scope",
+	} {
+		_, err := ExpandSlice(input)
+		assert.Error(t, err, "expected %q to be invalid", input)
 	}
 }
 
